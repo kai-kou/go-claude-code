@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; echo \"$f\" | grep -qE '\\.go$' && cd /home/user/go-claude-code && go build ./... 2>&1 | head -20 || true; }",
+            "timeout": 30,
+            "statusMessage": "go build で構文チェック中..."
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(go:*)",
+      "Bash(git:*)",
+      "Bash(curl:*)",
+      "Bash(jq:*)"
+    ]
+  }
+}

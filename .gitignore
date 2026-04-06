@@ -42,3 +42,4 @@ Thumbs.db
 config.yaml
 claude-cli
 coverage.out
+.claude/settings.local.json
