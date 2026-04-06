@@ -23,10 +23,15 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" = "true" ]]; then
       _timestamp=$(TZ='Asia/Tokyo' date '+%Y-%m-%d %H:%M' 2>/dev/null || date '+%Y-%m-%d %H:%M')
       git -C "$REPO_ROOT" add -A 2>/dev/null || true
       if git -C "$REPO_ROOT" commit -m "[wip] 圧縮前自動コミット（${_timestamp}）"; then
-        if git -C "$REPO_ROOT" push -u origin "$_branch"; then
-          echo "[PostCompact] ✅ 未コミット変更を自動コミット＆プッシュしました（ブランチ: ${_branch}）"
+        # push は CLAUDE_CODE_REMOTE_AUTOPUSH=true の場合のみ実行（opt-in）
+        if [[ "${CLAUDE_CODE_REMOTE_AUTOPUSH:-}" = "true" ]]; then
+          if git -C "$REPO_ROOT" push -u origin "$_branch"; then
+            echo "[PostCompact] ✅ 未コミット変更を自動コミット＆プッシュしました（ブランチ: ${_branch}）"
+          else
+            echo "[PostCompact] ✅ 自動コミット完了（プッシュ失敗 - 次回セッション開始時に git push で再試行してください）"
+          fi
         else
-          echo "[PostCompact] ✅ 自動コミット完了（プッシュ失敗 - 次回セッション開始時に git push で再試行してください）"
+          echo "[PostCompact] ✅ 未コミット変更を自動コミットしました（push は無効: CLAUDE_CODE_REMOTE_AUTOPUSH=true で有効化）"
         fi
       else
         echo "[PostCompact] ⚠️ 変更を検出しましたが、コミットに失敗しました。"

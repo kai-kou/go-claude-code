@@ -8,12 +8,19 @@ set -euo pipefail
 
 input=$(cat)
 
+# jq が未インストールの場合は安全側（ブロック）に倒す
+if ! command -v jq &>/dev/null; then
+  jq_parse() { echo ""; }
+else
+  jq_parse() { echo "$1" | jq -r "$2" 2>/dev/null || echo ""; }
+fi
+
 # Bash ツール以外はスキップ
-tool_name=$(echo "$input" | jq -r '.tool_name // ""')
+tool_name=$(jq_parse "$input" '.tool_name // ""')
 if [ "$tool_name" != "Bash" ]; then exit 0; fi
 
-# コマンドを取得
-command=$(echo "$input" | jq -r '.tool_input.command // ""')
+# コマンドを取得（取得失敗時は空文字 → チェックをスキップ）
+command=$(jq_parse "$input" '.tool_input.command // ""')
 
 # ── git push チェック ──────────────────────────────────────────────────────
 if echo "$command" | grep -qE '(^|[;&|]\s*)git\s+push(\s|$)'; then

@@ -7,8 +7,12 @@ set -euo pipefail
 # このフックで相対・絶対パス両方を確実にカバーする。
 
 input=$(cat)
-tool_name=$(echo "$input" | jq -r '.tool_name // ""')
-file_path=$(echo "$input" | jq -r '.tool_input.file_path // ""')
+
+# jq が未インストールの場合は安全にスキップ（PermissionRequest をブロックしない）
+if ! command -v jq &>/dev/null; then exit 0; fi
+
+tool_name=$(echo "$input" | jq -r '.tool_name // ""' 2>/dev/null || true)
+file_path=$(echo "$input" | jq -r '.tool_input.file_path // ""' 2>/dev/null || true)
 
 # 対象ツール: Read / Write / Edit のみ
 case "$tool_name" in

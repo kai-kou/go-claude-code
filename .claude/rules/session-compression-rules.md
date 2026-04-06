@@ -29,9 +29,10 @@ Claude Code のセッション圧縮（Auto Compaction）発生時の動作と�
 
 ## PostCompact 自動コミット機能
 
-クラウド環境（`CLAUDE_CODE_REMOTE=true`）では圧縮後に新セッションが起動すると、
-SessionStart フックが未コミット変更をクリーンアップする場合がある。
-`post-compact.sh` が圧縮直後に自動コミット＆push してこれを防ぐ。
+クラウド環境（`CLAUDE_CODE_REMOTE=true`）では、圧縮後にセッションが再開される前に
+未コミット変更を残さないことが重要である。
+設定済みの `PostCompact` フック（`post-compact.sh`）が圧縮直後に自動コミットを行い、
+`CLAUDE_CODE_REMOTE_AUTOPUSH=true` の場合は自動 push も実行して変更が失われにくい状態を保つ。
 
 ## 圧縮への対処法
 
@@ -42,8 +43,8 @@ SessionStart フックが未コミット変更をクリーンアップする場�
 
 ### 2. 長時間タスクには `/checkpoint` を使う
 
-3 フェーズ以上にわたるタスクでは各フェーズ完了後にチェックポイントを作成する。
-→ `.claude/skills/checkpoint/SKILL.md` を参照
+3 フェーズ以上にわたるタスクでは各フェーズ完了後に進捗・判断内容・次のアクションを
+会話内で明示的に整理してチェックポイントとする。
 
 ### 3. 圧縮発生後の復帰手順
 
