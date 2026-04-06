@@ -39,7 +39,7 @@ git push -u origin {ブランチ名}
 gh pr create \
   --head {ブランチ名} \
   --base main \
-  -R kai-kou/go-claude-code \
+  -R {owner}/{repo} \
   --title "{PR タイトル}" \
   --body "{PR 説明文}"
 ```

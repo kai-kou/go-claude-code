@@ -43,7 +43,7 @@ Go 製の Claude CLI ツール。シェルパイプやスクリプトに組み�
 
 ## gh CLI
 
-- リポジトリ操作は必ず `-R kai-kou/go-claude-code` を付与する
+- リポジトリ操作は必ず `-R {owner}/{repo}` を付与する（現在のリポジトリ名を使用すること）
 - `gh pr create` は必ず `--head {ブランチ名} --base main` を付与する
 
 ## セキュリティ
