@@ -65,11 +65,11 @@ PR 作成後、AI レビュアーに依頼する。
 
 ```bash
 # Gemini にレビュー依頼（PR コメントで）
-gh api repos/kai-kou/go-claude-code/issues/{pr_number}/comments \
+gh api repos/{owner}/{repo}/issues/{pr_number}/comments \
   --method POST -f body="/gemini review"
 
 # Copilot にレビュー依頼（gh CLI v2.88+）
-gh pr edit {pr_number} --add-reviewer @copilot -R kai-kou/go-claude-code
+gh pr edit {pr_number} --add-reviewer @copilot -R {owner}/{repo}
 ```
 
 ## AI レビュー監視タイムライン
