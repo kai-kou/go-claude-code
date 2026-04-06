@@ -13,33 +13,54 @@ import (
 	"github.com/kai-kou/go-claude-code/internal/output"
 )
 
-var (
-	flagSystem    string
-	flagPreset    string
-	flagMaxTokens int
-	flagStream    bool
-	flagNoStream  bool
-	flagJSON      bool
-	flagFile      string
-	flagTimeout   time.Duration
-	flagVerbose   bool
-)
-
-func init() {
-	rootCmd.Flags().StringVarP(&flagSystem, "system", "s", "", "システムプロンプト")
-	rootCmd.Flags().StringVarP(&flagPreset, "preset", "p", "", "ビルトインプリセット名 (translate-ja, summarize-ja)")
-	rootCmd.Flags().IntVarP(&flagMaxTokens, "max-tokens", "m", 0, "最大出力トークン数")
-	rootCmd.Flags().BoolVar(&flagStream, "stream", false, "ストリーミング有効")
-	rootCmd.Flags().BoolVar(&flagNoStream, "no-stream", false, "ストリーミング無効")
-	rootCmd.Flags().BoolVarP(&flagJSON, "json", "j", false, "JSON形式で出力")
-	rootCmd.Flags().StringVarP(&flagFile, "file", "f", "", "入力ファイルパス")
-	rootCmd.Flags().DurationVarP(&flagTimeout, "timeout", "t", 0, "APIタイムアウト (例: 30s)")
-	rootCmd.Flags().BoolVarP(&flagVerbose, "verbose", "v", false, "詳細ログ出力")
-
-	rootCmd.RunE = runE
+// runFlags はコマンドのフラグ値を保持する。各コマンドインスタンスにバインドする。
+type runFlags struct {
+	system    string
+	preset    string
+	maxTokens int
+	stream    bool
+	noStream  bool
+	jsonOut   bool
+	file      string
+	timeout   time.Duration
+	verbose   bool
 }
 
-func runE(cmd *cobra.Command, args []string) error {
+func addRunFlags(cmd *cobra.Command) {
+	f := cmd.Flags()
+	f.StringP("system", "s", "", "システムプロンプト")
+	f.StringP("preset", "p", "", "ビルトインプリセット名 (translate-ja, summarize-ja)")
+	f.IntP("max-tokens", "m", 0, "最大出力トークン数")
+	f.Bool("stream", false, "ストリーミング有効")
+	f.Bool("no-stream", false, "ストリーミング無効")
+	f.BoolP("json", "j", false, "JSON形式で出力")
+	f.StringP("file", "f", "", "入力ファイルパス")
+	f.DurationP("timeout", "t", 0, "APIタイムアウト (例: 30s)")
+	f.BoolP("verbose", "v", false, "詳細ログ出力")
+}
+
+func parseFlags(cmd *cobra.Command) runFlags {
+	f := runFlags{}
+	f.system, _ = cmd.Flags().GetString("system")
+	f.preset, _ = cmd.Flags().GetString("preset")
+	f.maxTokens, _ = cmd.Flags().GetInt("max-tokens")
+	f.stream, _ = cmd.Flags().GetBool("stream")
+	f.noStream, _ = cmd.Flags().GetBool("no-stream")
+	f.jsonOut, _ = cmd.Flags().GetBool("json")
+	f.file, _ = cmd.Flags().GetString("file")
+	f.timeout, _ = cmd.Flags().GetDuration("timeout")
+	f.verbose, _ = cmd.Flags().GetBool("verbose")
+	return f
+}
+
+func makeRunE(cmd *cobra.Command) func(*cobra.Command, []string) error {
+	return func(c *cobra.Command, args []string) error {
+		flags := parseFlags(c)
+		return runWithFlags(c.OutOrStdout(), c.ErrOrStderr(), flags, args)
+	}
+}
+
+func runWithFlags(out, errOut io.Writer, flags runFlags, args []string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("設定エラー: %w", err)
@@ -54,7 +75,7 @@ func runE(cmd *cobra.Command, args []string) error {
 	}
 
 	// 入力テキスト取得
-	inputText, err := getInput(args)
+	inputText, err := getInputFromFlags(flags, args)
 	if err != nil {
 		return &exitError{code: 1, message: err.Error()}
 	}
@@ -63,30 +84,29 @@ func runE(cmd *cobra.Command, args []string) error {
 	}
 
 	// システムプロンプト決定
-	systemPrompt, err := resolveSystemPrompt(cfg)
+	systemPrompt, err := resolveSystemPromptFromFlags(flags, cfg)
 	if err != nil {
 		return &exitError{code: 2, message: err.Error()}
 	}
 
 	// タイムアウト・トークン設定
 	timeout := cfg.Timeout
-	if flagTimeout > 0 {
-		timeout = flagTimeout
+	if flags.timeout > 0 {
+		timeout = flags.timeout
 	}
 	if timeout == 0 {
 		timeout = config.DefaultTimeout
 	}
 
 	maxTokens := cfg.MaxTokens
-	if flagMaxTokens > 0 {
-		maxTokens = flagMaxTokens
+	if flags.maxTokens > 0 {
+		maxTokens = flags.maxTokens
 	}
 	if maxTokens == 0 {
 		maxTokens = config.DefaultMaxTokens
 	}
 
-	// ストリーミング判定
-	useStream := shouldStream(cfg)
+	useStream := shouldStreamFromFlags(flags, cfg)
 
 	client := claude.NewClient(cfg.APIKey, timeout)
 	req := claude.Request{
@@ -98,30 +118,28 @@ func runE(cmd *cobra.Command, args []string) error {
 		},
 	}
 
-	if flagVerbose {
-		fmt.Fprintf(os.Stderr, "[verbose] model: %s, max_tokens: %d, stream: %v\n", req.Model, req.MaxTokens, useStream)
+	if flags.verbose {
+		fmt.Fprintf(errOut, "[verbose] model: %s, max_tokens: %d, stream: %v\n", req.Model, req.MaxTokens, useStream)
 		if systemPrompt != "" {
-			fmt.Fprintf(os.Stderr, "[verbose] system: %s\n", systemPrompt)
+			fmt.Fprintf(errOut, "[verbose] system: %s\n", systemPrompt)
 		}
 	}
 
-	if useStream && !flagJSON {
-		return doStream(client, req)
+	if useStream && !flags.jsonOut {
+		return doStreamTo(out, errOut, client, req)
 	}
-	return doSend(client, req)
+	return doSendTo(out, client, req, flags.jsonOut)
 }
 
-func getInput(args []string) (string, error) {
-	// ファイルから入力
-	if flagFile != "" {
-		data, err := os.ReadFile(flagFile)
+func getInputFromFlags(flags runFlags, args []string) (string, error) {
+	if flags.file != "" {
+		data, err := os.ReadFile(flags.file)
 		if err != nil {
-			return "", fmt.Errorf("ファイルの読み込みに失敗しました: %s", flagFile)
+			return "", fmt.Errorf("ファイルの読み込みに失敗しました: %s", flags.file)
 		}
 		return string(data), nil
 	}
 
-	// 引数から入力
 	if len(args) > 0 {
 		text := ""
 		for i, a := range args {
@@ -133,7 +151,6 @@ func getInput(args []string) (string, error) {
 		return text, nil
 	}
 
-	// stdin から入力（パイプ）
 	fi, err := os.Stdin.Stat()
 	if err != nil {
 		return "", nil
@@ -149,58 +166,51 @@ func getInput(args []string) (string, error) {
 	return "", nil
 }
 
-func resolveSystemPrompt(cfg *config.Config) (string, error) {
-	// CLIフラグ優先
-	if flagSystem != "" {
-		return flagSystem, nil
+func resolveSystemPromptFromFlags(flags runFlags, cfg *config.Config) (string, error) {
+	if flags.system != "" {
+		return flags.system, nil
 	}
-
-	// プリセット
-	if flagPreset != "" {
-		p, ok := config.GetPreset(flagPreset)
+	if flags.preset != "" {
+		p, ok := config.GetPreset(flags.preset)
 		if !ok {
-			return "", fmt.Errorf("プリセット '%s' は存在しません。利用可能なプリセット: translate-ja, summarize-ja", flagPreset)
+			return "", fmt.Errorf("プリセット '%s' は存在しません。利用可能なプリセット: translate-ja, summarize-ja", flags.preset)
 		}
 		return p.SystemPrompt, nil
 	}
-
-	// 設定ファイル
 	return cfg.SystemPrompt, nil
 }
 
-func shouldStream(cfg *config.Config) bool {
-	if flagNoStream {
+func shouldStreamFromFlags(flags runFlags, cfg *config.Config) bool {
+	if flags.noStream {
 		return false
 	}
-	if flagStream {
+	if flags.stream {
 		return true
 	}
-	// TTY のときデフォルトでストリーミング
 	return output.IsTerminal() && cfg.Stream
 }
 
-func doSend(client *claude.Client, req claude.Request) error {
+func doSendTo(out io.Writer, client *claude.Client, req claude.Request, jsonOut bool) error {
 	resp, err := client.Send(req)
 	if err != nil {
 		return toExitError(err)
 	}
-
-	if flagJSON {
-		return output.PrintJSON(resp, os.Stdout)
+	if jsonOut {
+		return output.PrintJSON(resp, out)
 	}
-	output.PrintPlain(resp, os.Stdout)
+	output.PrintPlain(resp, out)
 	return nil
 }
 
-func doStream(client *claude.Client, req claude.Request) error {
+func doStreamTo(out, errOut io.Writer, client *claude.Client, req claude.Request) error {
 	err := client.SendStream(req, func(text string) error {
-		fmt.Print(text)
+		fmt.Fprint(out, text)
 		return nil
 	})
 	if err != nil {
 		return toExitError(err)
 	}
-	fmt.Println()
+	fmt.Fprintln(out)
 	return nil
 }
 
@@ -217,10 +227,38 @@ type exitError struct {
 	message string
 }
 
-func (e *exitError) Error() string {
-	return e.message
+func (e *exitError) Error() string   { return e.message }
+func (e *exitError) ExitCode() int   { return e.code }
+
+// --- 後方互換のためのラッパー（既存テスト用） ---
+
+func getInput(args []string) (string, error) {
+	return getInputFromFlags(runFlags{}, args)
 }
 
-func (e *exitError) ExitCode() int {
-	return e.code
+func resolveSystemPrompt(cfg *config.Config) (string, error) {
+	return resolveSystemPromptFromFlags(runFlags{
+		system: flagSystem,
+		preset: flagPreset,
+	}, cfg)
 }
+
+func shouldStream(cfg *config.Config) bool {
+	return shouldStreamFromFlags(runFlags{
+		stream:   flagStream,
+		noStream: flagNoStream,
+	}, cfg)
+}
+
+// グローバルフラグ変数（既存テストとの互換用）
+var (
+	flagSystem   string
+	flagPreset   string
+	flagMaxTokens int
+	flagStream   bool
+	flagNoStream bool
+	flagJSON     bool
+	flagFile     string
+	flagTimeout  time.Duration
+	flagVerbose  bool
+)

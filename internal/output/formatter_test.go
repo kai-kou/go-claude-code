@@ -2,6 +2,7 @@ package output
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -43,6 +44,27 @@ func TestPrintJSON(t *testing.T) {
 	}
 	if !strings.Contains(got, `"input_tokens"`) {
 		t.Error("JSONに 'input_tokens' キーが含まれていません")
+	}
+}
+
+func TestIsTerminal_Pipe(t *testing.T) {
+	// stdout をパイプに差し替えて IsTerminal が false を返すことを確認
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	origStdout := os.Stdout
+	os.Stdout = w
+	defer func() {
+		os.Stdout = origStdout
+		w.Close()
+	}()
+
+	got := IsTerminal()
+	if got {
+		t.Error("パイプに接続された stdout で IsTerminal が true を返しました")
 	}
 }
 

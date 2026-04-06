@@ -40,3 +40,5 @@ Thumbs.db
 
 # Config with API keys
 config.yaml
+claude-cli
+coverage.out

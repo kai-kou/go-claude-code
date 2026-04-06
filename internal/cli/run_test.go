@@ -9,8 +9,7 @@ import (
 )
 
 func TestGetInput_FromArgs(t *testing.T) {
-	flagFile = ""
-	got, err := getInput([]string{"Hello", "world"})
+	got, err := getInputFromFlags(runFlags{}, []string{"Hello", "world"})
 	if err != nil {
 		t.Fatalf("getInput エラー: %v", err)
 	}
@@ -20,18 +19,15 @@ func TestGetInput_FromArgs(t *testing.T) {
 }
 
 func TestGetInput_FromFile(t *testing.T) {
-	f, err := os.CreateTemp("", "claude-cli-test-*.txt")
+	dir := t.TempDir()
+	f, err := os.CreateTemp(dir, "input-*.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.Remove(f.Name())
 	f.WriteString("ファイルからの入力")
 	f.Close()
 
-	flagFile = f.Name()
-	defer func() { flagFile = "" }()
-
-	got, err := getInput(nil)
+	got, err := getInputFromFlags(runFlags{file: f.Name()}, nil)
 	if err != nil {
 		t.Fatalf("getInput エラー: %v", err)
 	}
@@ -41,22 +37,27 @@ func TestGetInput_FromFile(t *testing.T) {
 }
 
 func TestGetInput_FileNotFound(t *testing.T) {
-	flagFile = "/nonexistent/path/file.txt"
-	defer func() { flagFile = "" }()
-
-	_, err := getInput(nil)
+	_, err := getInputFromFlags(runFlags{file: "/nonexistent/path/file.txt"}, nil)
 	if err == nil {
 		t.Error("存在しないファイルでエラーが期待されましたが nil が返されました")
 	}
 }
 
-func TestResolveSystemPrompt_FromFlag(t *testing.T) {
-	flagSystem = "テストプロンプト"
-	flagPreset = ""
-	defer func() { flagSystem = "" }()
+func TestGetInput_EmptyArgs(t *testing.T) {
+	got, err := getInputFromFlags(runFlags{}, nil)
+	if err != nil {
+		t.Fatalf("getInput エラー: %v", err)
+	}
+	// stdin が TTY の場合は空文字が返る
+	if got != "" {
+		t.Errorf("引数なし・ファイルなしで空文字が期待されましたが: %q", got)
+	}
+}
 
+func TestResolveSystemPrompt_FromFlag(t *testing.T) {
+	flags := runFlags{system: "テストプロンプト"}
 	cfg := &config.Config{SystemPrompt: "設定ファイルのプロンプト"}
-	got, err := resolveSystemPrompt(cfg)
+	got, err := resolveSystemPromptFromFlags(flags, cfg)
 	if err != nil {
 		t.Fatalf("resolveSystemPrompt エラー: %v", err)
 	}
@@ -66,12 +67,9 @@ func TestResolveSystemPrompt_FromFlag(t *testing.T) {
 }
 
 func TestResolveSystemPrompt_FromPreset(t *testing.T) {
-	flagSystem = ""
-	flagPreset = "translate-ja"
-	defer func() { flagPreset = "" }()
-
+	flags := runFlags{preset: "translate-ja"}
 	cfg := &config.Config{}
-	got, err := resolveSystemPrompt(cfg)
+	got, err := resolveSystemPromptFromFlags(flags, cfg)
 	if err != nil {
 		t.Fatalf("resolveSystemPrompt エラー: %v", err)
 	}
@@ -81,23 +79,18 @@ func TestResolveSystemPrompt_FromPreset(t *testing.T) {
 }
 
 func TestResolveSystemPrompt_PresetNotFound(t *testing.T) {
-	flagSystem = ""
-	flagPreset = "nonexistent-preset"
-	defer func() { flagPreset = "" }()
-
+	flags := runFlags{preset: "nonexistent-preset"}
 	cfg := &config.Config{}
-	_, err := resolveSystemPrompt(cfg)
+	_, err := resolveSystemPromptFromFlags(flags, cfg)
 	if err == nil {
 		t.Error("存在しないプリセットでエラーが期待されましたが nil が返されました")
 	}
 }
 
 func TestResolveSystemPrompt_FromConfig(t *testing.T) {
-	flagSystem = ""
-	flagPreset = ""
-
+	flags := runFlags{}
 	cfg := &config.Config{SystemPrompt: "設定からのプロンプト"}
-	got, err := resolveSystemPrompt(cfg)
+	got, err := resolveSystemPromptFromFlags(flags, cfg)
 	if err != nil {
 		t.Fatalf("resolveSystemPrompt エラー: %v", err)
 	}
@@ -107,40 +100,28 @@ func TestResolveSystemPrompt_FromConfig(t *testing.T) {
 }
 
 func TestShouldStream_NoStream(t *testing.T) {
-	flagNoStream = true
-	flagStream = false
-	defer func() {
-		flagNoStream = false
-		flagStream = false
-	}()
-
+	flags := runFlags{noStream: true, stream: false}
 	cfg := &config.Config{Stream: true}
-	if shouldStream(cfg) {
+	if shouldStreamFromFlags(flags, cfg) {
 		t.Error("--no-stream フラグが設定されているのに true が返されました")
 	}
 }
 
 func TestShouldStream_ForceStream(t *testing.T) {
-	flagNoStream = false
-	flagStream = true
-	defer func() {
-		flagNoStream = false
-		flagStream = false
-	}()
-
+	flags := runFlags{noStream: false, stream: true}
 	cfg := &config.Config{Stream: false}
-	if !shouldStream(cfg) {
+	if !shouldStreamFromFlags(flags, cfg) {
 		t.Error("--stream フラグが設定されているのに false が返されました")
 	}
 }
 
-func TestToExitError_APIError(t *testing.T) {
-	apiErr := &exitError{code: 3, message: "APIエラー"}
-	if apiErr.ExitCode() != 3 {
-		t.Errorf("ExitCode: got %d, want 3", apiErr.ExitCode())
+func TestExitError(t *testing.T) {
+	err := &exitError{code: 3, message: "APIエラー"}
+	if err.ExitCode() != 3 {
+		t.Errorf("ExitCode: got %d, want 3", err.ExitCode())
 	}
-	if apiErr.Error() != "APIエラー" {
-		t.Errorf("Error: got %q, want 'APIエラー'", apiErr.Error())
+	if err.Error() != "APIエラー" {
+		t.Errorf("Error: got %q, want 'APIエラー'", err.Error())
 	}
 }
 
