@@ -24,8 +24,8 @@ func TestGetInput_FromFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString("ファイルからの入力")
-	f.Close()
+	_, _ = f.WriteString("ファイルからの入力")
+	_ = f.Close()
 
 	got, err := getInputFromFlags(runFlags{file: f.Name()}, nil)
 	if err != nil {

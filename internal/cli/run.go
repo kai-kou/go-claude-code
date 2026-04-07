@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -109,6 +110,9 @@ func runWithFlags(out, errOut io.Writer, flags runFlags, args []string) error {
 	useStream := shouldStreamFromFlags(flags, cfg)
 
 	client := claude.NewClient(cfg.APIKey, timeout)
+	if flags.verbose {
+		client.Logger = errOut
+	}
 	req := claude.Request{
 		Model:     claude.ModelHaiku,
 		MaxTokens: maxTokens,
@@ -119,9 +123,9 @@ func runWithFlags(out, errOut io.Writer, flags runFlags, args []string) error {
 	}
 
 	if flags.verbose {
-		fmt.Fprintf(errOut, "[verbose] model: %s, max_tokens: %d, stream: %v\n", req.Model, req.MaxTokens, useStream)
+		_, _ = fmt.Fprintf(errOut, "[verbose] model: %s, max_tokens: %d, stream: %v\n", req.Model, req.MaxTokens, useStream)
 		if systemPrompt != "" {
-			fmt.Fprintf(errOut, "[verbose] system: %s\n", systemPrompt)
+			_, _ = fmt.Fprintf(errOut, "[verbose] system: %s\n", systemPrompt)
 		}
 	}
 
@@ -135,20 +139,13 @@ func getInputFromFlags(flags runFlags, args []string) (string, error) {
 	if flags.file != "" {
 		data, err := os.ReadFile(flags.file)
 		if err != nil {
-			return "", fmt.Errorf("ファイルの読み込みに失敗しました: %s", flags.file)
+			return "", fmt.Errorf("ファイルの読み込みに失敗しました: %s: %w", flags.file, err)
 		}
 		return string(data), nil
 	}
 
 	if len(args) > 0 {
-		text := ""
-		for i, a := range args {
-			if i > 0 {
-				text += " "
-			}
-			text += a
-		}
-		return text, nil
+		return strings.Join(args, " "), nil
 	}
 
 	fi, err := os.Stdin.Stat()
@@ -204,13 +201,13 @@ func doSendTo(out io.Writer, client *claude.Client, req claude.Request, jsonOut 
 
 func doStreamTo(out, errOut io.Writer, client *claude.Client, req claude.Request) error {
 	err := client.SendStream(req, func(text string) error {
-		fmt.Fprint(out, text)
+		_, _ = fmt.Fprint(out, text)
 		return nil
 	})
 	if err != nil {
 		return toExitError(err)
 	}
-	fmt.Fprintln(out)
+	_, _ = fmt.Fprintln(out)
 	return nil
 }
 
@@ -230,35 +227,3 @@ type exitError struct {
 func (e *exitError) Error() string   { return e.message }
 func (e *exitError) ExitCode() int   { return e.code }
 
-// --- 後方互換のためのラッパー（既存テスト用） ---
-
-func getInput(args []string) (string, error) {
-	return getInputFromFlags(runFlags{}, args)
-}
-
-func resolveSystemPrompt(cfg *config.Config) (string, error) {
-	return resolveSystemPromptFromFlags(runFlags{
-		system: flagSystem,
-		preset: flagPreset,
-	}, cfg)
-}
-
-func shouldStream(cfg *config.Config) bool {
-	return shouldStreamFromFlags(runFlags{
-		stream:   flagStream,
-		noStream: flagNoStream,
-	}, cfg)
-}
-
-// グローバルフラグ変数（既存テストとの互換用）
-var (
-	flagSystem   string
-	flagPreset   string
-	flagMaxTokens int
-	flagStream   bool
-	flagNoStream bool
-	flagJSON     bool
-	flagFile     string
-	flagTimeout  time.Duration
-	flagVerbose  bool
-)

@@ -44,8 +44,8 @@ func Load() (*Config, error) {
 
 	// 環境変数
 	v.SetEnvPrefix("")
-	v.BindEnv("api_key", "ANTHROPIC_API_KEY")
-	v.BindEnv("system_prompt", "CLAUDE_SYSTEM_PROMPT")
+	_ = v.BindEnv("api_key", "ANTHROPIC_API_KEY")
+	_ = v.BindEnv("system_prompt", "CLAUDE_SYSTEM_PROMPT")
 
 	cfg := &Config{}
 	if err := v.Unmarshal(cfg); err != nil {
@@ -84,8 +84,8 @@ func Get(key string) (string, error) {
 	}
 	v.SetConfigFile(filepath.Join(dir, "config.yaml"))
 	_ = v.ReadInConfig()
-	v.BindEnv("api_key", "ANTHROPIC_API_KEY")
-	v.BindEnv("system_prompt", "CLAUDE_SYSTEM_PROMPT")
+	_ = v.BindEnv("api_key", "ANTHROPIC_API_KEY")
+	_ = v.BindEnv("system_prompt", "CLAUDE_SYSTEM_PROMPT")
 
 	val := v.GetString(key)
 	return val, nil
@@ -103,8 +103,8 @@ func GetAll() (map[string]interface{}, error) {
 		v.SetConfigFile(filepath.Join(dir, "config.yaml"))
 		_ = v.ReadInConfig()
 	}
-	v.BindEnv("api_key", "ANTHROPIC_API_KEY")
-	v.BindEnv("system_prompt", "CLAUDE_SYSTEM_PROMPT")
+	_ = v.BindEnv("api_key", "ANTHROPIC_API_KEY")
+	_ = v.BindEnv("system_prompt", "CLAUDE_SYSTEM_PROMPT")
 
 	return v.AllSettings(), nil
 }

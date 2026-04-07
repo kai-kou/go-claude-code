@@ -39,7 +39,7 @@ func TestSend_Success(t *testing.T) {
 			t.Error("anthropic-version ヘッダーが未設定")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(want)
+		_ = json.NewEncoder(w).Encode(want)
 	}))
 	defer srv.Close()
 
@@ -70,7 +70,7 @@ func TestSend_Success(t *testing.T) {
 func TestSend_Unauthorized(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(ErrorResponse{})
+		_ = json.NewEncoder(w).Encode(ErrorResponse{})
 	}))
 	defer srv.Close()
 
@@ -111,7 +111,7 @@ func TestSend_RateLimit(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusTooManyRequests)
-		json.NewEncoder(w).Encode(ErrorResponse{})
+		_ = json.NewEncoder(w).Encode(ErrorResponse{})
 	}))
 	defer srv.Close()
 

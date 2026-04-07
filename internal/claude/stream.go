@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -33,7 +32,7 @@ func (c *Client) SendStream(req Request, handler StreamHandler) error {
 	}
 
 	for i, delay := range retryDelays {
-		fmt.Fprintf(os.Stderr, "リトライします... (%d回目)\n", i+1)
+		_, _ = fmt.Fprintf(c.Logger, "リトライします... (%d回目)\n", i+1)
 		time.Sleep(delay)
 		err = c.doStream(body, handler)
 		if err == nil {
@@ -62,7 +61,7 @@ func (c *Client) doStream(body []byte, handler StreamHandler) error {
 	if err != nil {
 		return fmt.Errorf("ネットワーク接続エラー: %w", err)
 	}
-	defer httpResp.Body.Close()
+	defer func() { _ = httpResp.Body.Close() }()
 
 	if httpResp.StatusCode < 200 || httpResp.StatusCode >= 300 {
 		respBody, _ := io.ReadAll(httpResp.Body)
@@ -74,6 +73,7 @@ func (c *Client) doStream(body []byte, handler StreamHandler) error {
 
 func parseSSE(r io.Reader, handler StreamHandler) error {
 	scanner := bufio.NewScanner(r)
+	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
 	for scanner.Scan() {
 		line := scanner.Text()
 
@@ -88,7 +88,7 @@ func parseSSE(r io.Reader, handler StreamHandler) error {
 
 		var event StreamEvent
 		if err := json.Unmarshal([]byte(data), &event); err != nil {
-			continue
+			return fmt.Errorf("SSEイベントのJSON解析に失敗しました: %w; data=%q", err, data)
 		}
 
 		if event.Type == "content_block_delta" && event.Delta.Type == "text_delta" {

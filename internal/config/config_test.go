@@ -10,12 +10,12 @@ import (
 func withEnv(t *testing.T, key, val string) {
 	t.Helper()
 	orig, exists := os.LookupEnv(key)
-	os.Setenv(key, val)
+	_ = os.Setenv(key, val)
 	t.Cleanup(func() {
 		if exists {
-			os.Setenv(key, orig)
+			_ = os.Setenv(key, orig)
 		} else {
-			os.Unsetenv(key)
+			_ = os.Unsetenv(key)
 		}
 	})
 }
@@ -25,8 +25,8 @@ func withTempHome(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	orig := os.Getenv("HOME")
-	os.Setenv("HOME", dir)
-	t.Cleanup(func() { os.Setenv("HOME", orig) })
+	_ = os.Setenv("HOME", dir)
+	t.Cleanup(func() { _ = os.Setenv("HOME", orig) })
 	return dir
 }
 
@@ -43,8 +43,8 @@ func TestLoad_WithEnvAPIKey(t *testing.T) {
 }
 
 func TestLoad_Defaults(t *testing.T) {
-	os.Unsetenv("ANTHROPIC_API_KEY")
-	os.Unsetenv("CLAUDE_SYSTEM_PROMPT")
+	_ = os.Unsetenv("ANTHROPIC_API_KEY")
+	_ = os.Unsetenv("CLAUDE_SYSTEM_PROMPT")
 
 	cfg, err := Load()
 	if err != nil {
@@ -130,8 +130,8 @@ func TestSet_APIKey_ShowsWarning(t *testing.T) {
 
 func TestGet_EmptyWhenNotSet(t *testing.T) {
 	withTempHome(t)
-	os.Unsetenv("ANTHROPIC_API_KEY")
-	os.Unsetenv("CLAUDE_SYSTEM_PROMPT")
+	_ = os.Unsetenv("ANTHROPIC_API_KEY")
+	_ = os.Unsetenv("CLAUDE_SYSTEM_PROMPT")
 
 	val, err := Get("system_prompt")
 	if err != nil {
@@ -161,11 +161,11 @@ func TestGetAll(t *testing.T) {
 func TestLoad_FromConfigFile(t *testing.T) {
 	dir := withTempHome(t)
 	cfgDir := filepath.Join(dir, ".claude-cli")
-	os.MkdirAll(cfgDir, 0700)
+	_ = os.MkdirAll(cfgDir, 0700)
 
 	// 設定ファイルを手動作成
 	content := "system_prompt: \"ファイルからのプロンプト\"\nmax_tokens: 512\n"
-	os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte(content), 0600)
+	_ = os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte(content), 0600)
 
 	cfg, err := Load()
 	if err != nil {
@@ -182,11 +182,11 @@ func TestLoad_FromConfigFile(t *testing.T) {
 func TestLoad_EnvOverridesConfigFile(t *testing.T) {
 	dir := withTempHome(t)
 	cfgDir := filepath.Join(dir, ".claude-cli")
-	os.MkdirAll(cfgDir, 0700)
+	_ = os.MkdirAll(cfgDir, 0700)
 
 	// 設定ファイルに system_prompt を書く
 	content := "system_prompt: \"ファイルのプロンプト\"\n"
-	os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte(content), 0600)
+	_ = os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte(content), 0600)
 
 	// 環境変数で上書き
 	withEnv(t, "CLAUDE_SYSTEM_PROMPT", "環境変数のプロンプト")

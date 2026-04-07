@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -32,12 +31,12 @@ func newConfigSetCmd(out, errOut io.Writer) *cobra.Command {
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if args[0] == "api_key" {
-				fmt.Fprintln(errOut, "警告: APIキーを設定ファイルに保存するのは非推奨です。環境変数 ANTHROPIC_API_KEY の使用を推奨します。")
+				_, _ = fmt.Fprintln(errOut, "警告: APIキーを設定ファイルに保存するのは非推奨です。環境変数 ANTHROPIC_API_KEY の使用を推奨します。")
 			}
 			if err := config.Set(args[0], args[1]); err != nil {
 				return fmt.Errorf("設定の保存に失敗しました: %w", err)
 			}
-			fmt.Fprintf(out, "%s = %s を設定しました\n", args[0], args[1])
+			_, _ = fmt.Fprintf(out, "%s = %s を設定しました\n", args[0], args[1])
 			return nil
 		},
 	}
@@ -53,7 +52,7 @@ func newConfigGetCmd(out io.Writer) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(out, val)
+			_, _ = fmt.Fprintln(out, val)
 			return nil
 		},
 	}
@@ -69,12 +68,10 @@ func newConfigListCmd(out io.Writer) *cobra.Command {
 				return err
 			}
 			for k, v := range all {
-				fmt.Fprintf(out, "%s: %v\n", k, v)
+				_, _ = fmt.Fprintf(out, "%s: %v\n", k, v)
 			}
 			return nil
 		},
 	}
 }
 
-// configCmd は後方互換用（既存テストから参照されない想定だが念のため残す）
-var configCmd = newConfigCmd(os.Stdout, os.Stderr)

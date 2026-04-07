@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"time"
 )
 
@@ -14,6 +13,8 @@ import (
 type Client struct {
 	apiKey     string
 	httpClient *http.Client
+	// Logger はリトライログの出力先。デフォルトは io.Discard。
+	Logger io.Writer
 }
 
 // NewClient は新しい Claude API クライアントを生成する。
@@ -23,6 +24,7 @@ func NewClient(apiKey string, timeout time.Duration) *Client {
 		httpClient: &http.Client{
 			Timeout: timeout,
 		},
+		Logger: io.Discard,
 	}
 }
 
@@ -45,7 +47,7 @@ func (c *Client) Send(req Request) (*Response, error) {
 	}
 
 	for i, delay := range retryDelays {
-		fmt.Fprintf(os.Stderr, "リトライします... (%d回目)\n", i+1)
+		_, _ = fmt.Fprintf(c.Logger, "リトライします... (%d回目)\n", i+1)
 		time.Sleep(delay)
 		resp, err = c.doRequest(body)
 		if err == nil {
@@ -73,7 +75,7 @@ func (c *Client) doRequest(body []byte) (*Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ネットワーク接続エラー: %w", err)
 	}
-	defer httpResp.Body.Close()
+	defer func() { _ = httpResp.Body.Close() }()
 
 	respBody, err := io.ReadAll(httpResp.Body)
 	if err != nil {

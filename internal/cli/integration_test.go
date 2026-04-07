@@ -34,7 +34,7 @@ func mockAPIResponse(t *testing.T, text string) http.HandlerFunc {
 			},
 			Usage: claude.Usage{InputTokens: 10, OutputTokens: 5},
 		}
-		json.NewEncoder(w).Encode(resp)
+		_ = json.NewEncoder(w).Encode(resp)
 	}
 }
 
@@ -55,12 +55,12 @@ func setupMockServer(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 func withAPIKey(t *testing.T, key string) {
 	t.Helper()
 	orig := os.Getenv("ANTHROPIC_API_KEY")
-	os.Setenv("ANTHROPIC_API_KEY", key)
+	_ = os.Setenv("ANTHROPIC_API_KEY", key)
 	t.Cleanup(func() {
 		if orig == "" {
-			os.Unsetenv("ANTHROPIC_API_KEY")
+			_ = os.Unsetenv("ANTHROPIC_API_KEY")
 		} else {
-			os.Setenv("ANTHROPIC_API_KEY", orig)
+			_ = os.Setenv("ANTHROPIC_API_KEY", orig)
 		}
 	})
 }
@@ -95,9 +95,9 @@ func TestIntegration_WithSystemFlag(t *testing.T) {
 
 	var capturedReq claude.Request
 	setupMockServer(t, func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&capturedReq)
+		_ = json.NewDecoder(r.Body).Decode(&capturedReq)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(claude.Response{
+		_ = json.NewEncoder(w).Encode(claude.Response{
 			Content: []claude.ContentBlock{{Type: "text", Text: "translated"}},
 		})
 	})
@@ -116,9 +116,9 @@ func TestIntegration_WithPreset(t *testing.T) {
 
 	var capturedReq claude.Request
 	setupMockServer(t, func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&capturedReq)
+		_ = json.NewDecoder(r.Body).Decode(&capturedReq)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(claude.Response{
+		_ = json.NewEncoder(w).Encode(claude.Response{
 			Content: []claude.ContentBlock{{Type: "text", Text: "翻訳結果"}},
 		})
 	})
@@ -154,8 +154,8 @@ func TestIntegration_JSONOutput(t *testing.T) {
 }
 
 func TestIntegration_NoAPIKey(t *testing.T) {
-	os.Unsetenv("ANTHROPIC_API_KEY")
-	t.Cleanup(func() { os.Unsetenv("ANTHROPIC_API_KEY") })
+	_ = os.Unsetenv("ANTHROPIC_API_KEY")
+	t.Cleanup(func() { _ = os.Unsetenv("ANTHROPIC_API_KEY") })
 
 	_, _, err := executeCmd(t, "Hello")
 	if err == nil {
@@ -210,14 +210,14 @@ func TestIntegration_InputFromFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.WriteString("ファイルからの入力テキスト")
-	f.Close()
+	_, _ = f.WriteString("ファイルからの入力テキスト")
+	_ = f.Close()
 
 	var reqBuf claude.Request
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&reqBuf)
+		_ = json.NewDecoder(r.Body).Decode(&reqBuf)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(claude.Response{
+		_ = json.NewEncoder(w).Encode(claude.Response{
 			Content: []claude.ContentBlock{{Type: "text", Text: "応答"}},
 		})
 	}))
@@ -240,9 +240,9 @@ func TestIntegration_MaxTokens(t *testing.T) {
 
 	var capturedReq claude.Request
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewDecoder(r.Body).Decode(&capturedReq)
+		_ = json.NewDecoder(r.Body).Decode(&capturedReq)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(claude.Response{
+		_ = json.NewEncoder(w).Encode(claude.Response{
 			Content: []claude.ContentBlock{{Type: "text", Text: "応答"}},
 		})
 	}))
@@ -264,7 +264,7 @@ func TestIntegration_APIError(t *testing.T) {
 	withAPIKey(t, "sk-ant-invalid")
 	setupMockServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(claude.ErrorResponse{})
+		_ = json.NewEncoder(w).Encode(claude.ErrorResponse{})
 	})
 
 	_, _, err := executeCmd(t, "--no-stream", "Hello")
@@ -317,8 +317,8 @@ func TestIntegration_ConfigSetGet(t *testing.T) {
 	// 一時ディレクトリを HOME に設定してテストを隔離
 	dir := t.TempDir()
 	origHome := os.Getenv("HOME")
-	os.Setenv("HOME", dir)
-	t.Cleanup(func() { os.Setenv("HOME", origHome) })
+	_ = os.Setenv("HOME", dir)
+	t.Cleanup(func() { _ = os.Setenv("HOME", origHome) })
 
 	_, _, err := executeCmd(t, "config", "set", "system_prompt", "テストプロンプト")
 	if err != nil {
@@ -346,7 +346,7 @@ func TestIntegration_Streaming(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		w.Write([]byte(sseResponse))
+		_, _ = w.Write([]byte(sseResponse))
 	}))
 	defer srv.Close()
 	origURL := claude.APIBaseURL

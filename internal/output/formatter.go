@@ -21,10 +21,10 @@ type JSONOutput struct {
 func PrintPlain(resp *claude.Response, w io.Writer) {
 	for _, block := range resp.Content {
 		if block.Type == "text" {
-			fmt.Fprint(w, block.Text)
+			_, _ = fmt.Fprint(w, block.Text)
 		}
 	}
-	fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w)
 }
 
 // PrintJSON はレスポンスをJSON形式で出力する。

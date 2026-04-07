@@ -58,7 +58,7 @@ func newVersionCmd(out io.Writer) *cobra.Command {
 		Use:   "version",
 		Short: "バージョン情報を表示する",
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Fprintln(out, "claude-cli version 1.0.0")
+			_, _ = fmt.Fprintln(out, "claude-cli version 1.0.0")
 		},
 	}
 }

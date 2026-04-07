@@ -53,13 +53,13 @@ func TestIsTerminal_Pipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 
 	origStdout := os.Stdout
 	os.Stdout = w
 	defer func() {
 		os.Stdout = origStdout
-		w.Close()
+		_ = w.Close()
 	}()
 
 	got := IsTerminal()

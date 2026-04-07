@@ -19,5 +19,5 @@ lint:
 clean:
 	rm -f $(BINARY) coverage.out
 
-install: build
-	mv $(BINARY) $(GOPATH)/bin/$(BINARY)
+install:
+	go install $(CMD)
