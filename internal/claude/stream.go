@@ -3,6 +3,7 @@ package claude
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,13 +18,19 @@ type StreamHandler func(text string) error
 // SendStream はストリーミングモードで Claude API にリクエストを送信し、
 // チャンクごとに handler を呼び出す。
 func (c *Client) SendStream(req Request, handler StreamHandler) error {
+	return c.SendStreamCtx(context.Background(), req, handler)
+}
+
+// SendStreamCtx はコンテキスト付きストリーミングモードで Claude API にリクエストを送信する。
+// ctx がキャンセルされると、リクエストは中断される。
+func (c *Client) SendStreamCtx(ctx context.Context, req Request, handler StreamHandler) error {
 	req.Stream = true
 	body, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("リクエストのシリアライズに失敗しました: %w", err)
 	}
 
-	err = c.doStream(body, handler)
+	err = c.doStream(ctx, body, handler)
 	if err == nil {
 		return nil
 	}
@@ -34,7 +41,7 @@ func (c *Client) SendStream(req Request, handler StreamHandler) error {
 	for i, delay := range retryDelays {
 		_, _ = fmt.Fprintf(c.Logger, "リトライします... (%d回目)\n", i+1)
 		time.Sleep(delay)
-		err = c.doStream(body, handler)
+		err = c.doStream(ctx, body, handler)
 		if err == nil {
 			return nil
 		}
@@ -46,8 +53,8 @@ func (c *Client) SendStream(req Request, handler StreamHandler) error {
 	return err
 }
 
-func (c *Client) doStream(body []byte, handler StreamHandler) error {
-	httpReq, err := http.NewRequest("POST", APIBaseURL, bytes.NewReader(body))
+func (c *Client) doStream(ctx context.Context, body []byte, handler StreamHandler) error {
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", APIBaseURL, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("HTTPリクエストの生成に失敗しました: %w", err)
 	}

@@ -37,6 +37,7 @@ func NewRootCmd(out, errOut io.Writer) *cobra.Command {
 
 	cmd.AddCommand(newConfigCmd(out, errOut))
 	cmd.AddCommand(newVersionCmd(out))
+	cmd.AddCommand(newCompletionCmd(out))
 
 	return cmd
 }

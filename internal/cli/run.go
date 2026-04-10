@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
 	"time"
 
@@ -200,14 +203,34 @@ func doSendTo(out io.Writer, client *claude.Client, req claude.Request, jsonOut 
 }
 
 func doStreamTo(out, errOut io.Writer, client *claude.Client, req claude.Request) error {
-	err := client.SendStream(req, func(text string) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Ctrl+C（SIGINT）を受け取ったらストリーミングをキャンセルする。
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt)
+	defer signal.Stop(sigCh)
+
+	go func() {
+		select {
+		case <-sigCh:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+
+	err := client.SendStreamCtx(ctx, req, func(text string) error {
 		_, _ = fmt.Fprint(out, text)
 		return nil
 	})
+	// ストリーミング終了後（割り込み含む）は必ず改行を出力。
+	_, _ = fmt.Fprintln(out)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil // Ctrl+C による割り込みは正常終了
+		}
 		return toExitError(err)
 	}
-	_, _ = fmt.Fprintln(out)
 	return nil
 }
 

@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -114,6 +115,30 @@ func TestSendStream_NonRetryableError(t *testing.T) {
 	}
 	if IsRetryable(err) {
 		t.Error("401エラーはリトライ不可のはずです")
+	}
+}
+
+func TestSendStreamCtx_Canceled(t *testing.T) {
+	// コンテキストがキャンセルされた場合、ストリーミングが中断されること。
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// リクエストのコンテキストが切れるまでブロック
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+
+	origURL := APIBaseURL
+	APIBaseURL = srv.URL
+	defer func() { APIBaseURL = origURL }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // 即座にキャンセル
+
+	c := NewClient("test-key", 5*time.Second)
+	req := Request{Model: ModelHaiku, MaxTokens: 1024, Messages: []Message{{Role: "user", Content: "Hello"}}}
+
+	err := c.SendStreamCtx(ctx, req, func(text string) error { return nil })
+	if err == nil {
+		t.Fatal("コンテキストキャンセル時にエラーが期待されましたが nil が返されました")
 	}
 }
 
