@@ -8,6 +8,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Version information — set by ldflags at build time via cmd/claude-cli/main.go.
+var (
+	Version   = "dev"
+	Commit    = "none"
+	BuildDate = "unknown"
+)
+
 // NewRootCmd はルートコマンドを新規生成する。テスト時はこれを使って状態を隔離する。
 func NewRootCmd(out, errOut io.Writer) *cobra.Command {
 	cmd := &cobra.Command{
@@ -59,7 +66,7 @@ func newVersionCmd(out io.Writer) *cobra.Command {
 		Use:   "version",
 		Short: "バージョン情報を表示する",
 		Run: func(cmd *cobra.Command, args []string) {
-			_, _ = fmt.Fprintln(out, "claude-cli version 1.0.0")
+			_, _ = fmt.Fprintf(out, "claude-cli %s (commit: %s, built: %s)\n", Version, Commit, BuildDate)
 		},
 	}
 }

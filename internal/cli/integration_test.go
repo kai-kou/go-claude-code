@@ -298,8 +298,8 @@ func TestIntegration_Version(t *testing.T) {
 	if err != nil {
 		t.Fatalf("version コマンドエラー: %v", err)
 	}
-	if !strings.Contains(stdout, "1.0.0") {
-		t.Errorf("バージョン番号が含まれていません: %q", stdout)
+	if !strings.Contains(stdout, "claude-cli") {
+		t.Errorf("バージョン情報に 'claude-cli' が含まれていません: %q", stdout)
 	}
 }
 
