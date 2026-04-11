@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -157,6 +158,11 @@ func TestIntegration_NoAPIKey(t *testing.T) {
 	_ = os.Unsetenv("ANTHROPIC_API_KEY")
 	t.Cleanup(func() { _ = os.Unsetenv("ANTHROPIC_API_KEY") })
 
+	// ローカル claude も利用できない状態にする
+	origPath := os.Getenv("PATH")
+	_ = os.Setenv("PATH", t.TempDir())
+	t.Cleanup(func() { _ = os.Setenv("PATH", origPath) })
+
 	_, _, err := executeCmd(t, "Hello")
 	if err == nil {
 		t.Fatal("APIキー未設定でエラーが期待されましたが nil が返されました")
@@ -167,6 +173,85 @@ func TestIntegration_NoAPIKey(t *testing.T) {
 	}
 	if exitErr.ExitCode() != 2 {
 		t.Errorf("ExitCode: got %d, want 2", exitErr.ExitCode())
+	}
+}
+
+// setupFakeLocalClaude は偽の claude スクリプトを作成し PATH に追加する。
+func setupFakeLocalClaude(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	scriptPath := filepath.Join(dir, "claude")
+	if err := os.WriteFile(scriptPath, []byte("#!/bin/sh\n"+script+"\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	origPath := os.Getenv("PATH")
+	_ = os.Setenv("PATH", dir+":"+origPath)
+	t.Cleanup(func() { _ = os.Setenv("PATH", origPath) })
+}
+
+func TestIntegration_LocalClaude_FallbackSuccess(t *testing.T) {
+	orig, exists := os.LookupEnv("ANTHROPIC_API_KEY")
+	_ = os.Unsetenv("ANTHROPIC_API_KEY")
+	t.Cleanup(func() {
+		if exists {
+			_ = os.Setenv("ANTHROPIC_API_KEY", orig)
+		} else {
+			_ = os.Unsetenv("ANTHROPIC_API_KEY")
+		}
+	})
+
+	setupFakeLocalClaude(t, "echo 'ローカルclaudeの応答'")
+
+	stdout, _, err := executeCmd(t, "--no-stream", "Hello")
+	if err != nil {
+		t.Fatalf("Execute エラー: %v", err)
+	}
+	if !strings.Contains(stdout, "ローカルclaudeの応答") {
+		t.Errorf("期待される出力が含まれていません。got: %q", stdout)
+	}
+}
+
+func TestIntegration_LocalClaude_Streaming(t *testing.T) {
+	orig, exists := os.LookupEnv("ANTHROPIC_API_KEY")
+	_ = os.Unsetenv("ANTHROPIC_API_KEY")
+	t.Cleanup(func() {
+		if exists {
+			_ = os.Setenv("ANTHROPIC_API_KEY", orig)
+		} else {
+			_ = os.Unsetenv("ANTHROPIC_API_KEY")
+		}
+	})
+
+	setupFakeLocalClaude(t, "printf 'ストリーミング\\n応答\\n'")
+
+	stdout, _, err := executeCmd(t, "--stream", "Hello")
+	if err != nil {
+		t.Fatalf("Execute エラー: %v", err)
+	}
+	if !strings.Contains(stdout, "ストリーミング") || !strings.Contains(stdout, "応答") {
+		t.Errorf("ストリーミング出力が含まれていません。got: %q", stdout)
+	}
+}
+
+func TestIntegration_LocalClaude_Verbose(t *testing.T) {
+	orig, exists := os.LookupEnv("ANTHROPIC_API_KEY")
+	_ = os.Unsetenv("ANTHROPIC_API_KEY")
+	t.Cleanup(func() {
+		if exists {
+			_ = os.Setenv("ANTHROPIC_API_KEY", orig)
+		} else {
+			_ = os.Unsetenv("ANTHROPIC_API_KEY")
+		}
+	})
+
+	setupFakeLocalClaude(t, "echo 'response'")
+
+	_, stderr, err := executeCmd(t, "--no-stream", "--verbose", "Hello")
+	if err != nil {
+		t.Fatalf("Execute エラー: %v", err)
+	}
+	if !strings.Contains(stderr, "ローカル claude コマンドを使用します") {
+		t.Errorf("verbose ログが stderr に含まれていません: %q", stderr)
 	}
 }
 

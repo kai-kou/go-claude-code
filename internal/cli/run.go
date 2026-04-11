@@ -70,14 +70,6 @@ func runWithFlags(out, errOut io.Writer, flags runFlags, args []string) error {
 		return fmt.Errorf("設定エラー: %w", err)
 	}
 
-	// APIキー検証
-	if cfg.APIKey == "" {
-		return &exitError{
-			code:    2,
-			message: "ANTHROPIC_API_KEY が設定されていません。\n環境変数を設定してください: export ANTHROPIC_API_KEY=\"sk-ant-...\"",
-		}
-	}
-
 	// 入力テキスト取得
 	inputText, err := getInputFromFlags(flags, args)
 	if err != nil {
@@ -112,10 +104,26 @@ func runWithFlags(out, errOut io.Writer, flags runFlags, args []string) error {
 
 	useStream := shouldStreamFromFlags(flags, cfg)
 
-	client := claude.NewClient(cfg.APIKey, timeout)
-	if flags.verbose {
-		client.Logger = errOut
+	// クライアント生成: APIキーがあれば API 経由、なければローカル claude CLI にフォールバック
+	var sender claude.Sender
+	if cfg.APIKey != "" {
+		apiClient := claude.NewClient(cfg.APIKey, timeout)
+		if flags.verbose {
+			apiClient.Logger = errOut
+		}
+		sender = apiClient
+	} else if claude.IsLocalClaudeAvailable() {
+		if flags.verbose {
+			_, _ = fmt.Fprintf(errOut, "[verbose] ローカル claude コマンドを使用します\n")
+		}
+		sender = claude.NewLocalClient()
+	} else {
+		return &exitError{
+			code:    2,
+			message: "ANTHROPIC_API_KEY が設定されていません。\n環境変数を設定してください: export ANTHROPIC_API_KEY=\"sk-ant-...\"\nまたは claude CLI をインストールしてローカルで使用してください。",
+		}
 	}
+
 	req := claude.Request{
 		Model:     claude.ModelHaiku,
 		MaxTokens: maxTokens,
@@ -133,9 +141,9 @@ func runWithFlags(out, errOut io.Writer, flags runFlags, args []string) error {
 	}
 
 	if useStream && !flags.jsonOut {
-		return doStreamTo(out, errOut, client, req)
+		return doStreamTo(out, errOut, sender, req)
 	}
-	return doSendTo(out, client, req, flags.jsonOut)
+	return doSendTo(out, sender, req, flags.jsonOut)
 }
 
 func getInputFromFlags(flags runFlags, args []string) (string, error) {
@@ -190,7 +198,7 @@ func shouldStreamFromFlags(flags runFlags, cfg *config.Config) bool {
 	return output.IsTerminal() && cfg.Stream
 }
 
-func doSendTo(out io.Writer, client *claude.Client, req claude.Request, jsonOut bool) error {
+func doSendTo(out io.Writer, client claude.Sender, req claude.Request, jsonOut bool) error {
 	resp, err := client.Send(req)
 	if err != nil {
 		return toExitError(err)
@@ -202,7 +210,7 @@ func doSendTo(out io.Writer, client *claude.Client, req claude.Request, jsonOut 
 	return nil
 }
 
-func doStreamTo(out, errOut io.Writer, client *claude.Client, req claude.Request) error {
+func doStreamTo(out, errOut io.Writer, client claude.Sender, req claude.Request) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
