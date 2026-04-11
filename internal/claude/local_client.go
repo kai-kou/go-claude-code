@@ -48,6 +48,7 @@ func (c *LocalClient) Send(req Request) (*Response, error) {
 
 	text := strings.TrimRight(string(out), "\n")
 	return &Response{
+		Model:   req.Model,
 		Content: []ContentBlock{{Type: "text", Text: text}},
 	}, nil
 }
@@ -94,6 +95,7 @@ func (c *LocalClient) SendStreamCtx(ctx context.Context, req Request, handler St
 }
 
 // buildLocalArgs は claude CLI への引数リストを生成する。
+// 注意: ローカル claude CLI は単一プロンプト形式のため、最後のユーザーメッセージのみを渡す。
 func buildLocalArgs(req Request) []string {
 	args := []string{"--print"}
 
