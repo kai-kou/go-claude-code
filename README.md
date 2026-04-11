@@ -23,6 +23,7 @@ echo "Hello, world!" | claude-cli --preset translate-ja
 - **設定ファイル** — `~/.claude-cli/config.yaml` で永続設定
 - **シェル補完** — bash / zsh / fish / PowerShell 対応
 - **リトライ** — レート制限（429）・サーバー過負荷（529）を指数バックオフでリトライ
+- **ローカル claude CLI フォールバック** — `ANTHROPIC_API_KEY` 未設定時、ローカルの `claude` コマンドを自動使用（従量課金なし）
 
 ---
 
@@ -46,7 +47,21 @@ go install github.com/kai-kou/go-claude-code/cmd/claude-cli@latest
 
 ---
 
+## 動作モード / Modes
+
+`claude-cli` は以下の優先順位でバックエンドを自動選択します。
+
+| 優先順位 | 条件 | バックエンド | 課金 |
+|---------|------|------------|------|
+| 1 | `ANTHROPIC_API_KEY` が設定済み | Anthropic API | 従量課金 |
+| 2 | `claude` CLI がインストール済み | ローカル claude コマンド | 無課金 |
+| 3 | どちらもない | エラー（設定案内を表示） | — |
+
+---
+
 ## 初期設定 / Setup
+
+### API 経由で使う場合
 
 API キーを環境変数に設定します（[Anthropic Console](https://console.anthropic.com/) で取得）。
 
@@ -55,6 +70,24 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 ```
 
 永続化する場合は `~/.bashrc` や `~/.zshrc` に追記してください。
+
+### ローカル claude CLI 経由で使う場合（API キー不要）
+
+[Claude Code](https://claude.ai/code) をインストール済みであれば、`ANTHROPIC_API_KEY` の設定なしにそのまま使用できます。
+
+```bash
+# APIキーなしでも動作する（claude CLI が PATH 上にある場合）
+claude-cli "Explain quantum computing in simple terms."
+```
+
+`--verbose` フラグでどちらのモードで動作しているか確認できます。
+
+```bash
+claude-cli --verbose "Hello"
+# → [verbose] ローカル claude コマンドを使用します
+```
+
+> **注意**: ローカル claude CLI モードでは `--max-tokens` / `--timeout` フラグは無視されます。また `--json` 出力時のトークン数（`input_tokens` / `output_tokens`）は常に 0 になります。
 
 ---
 
