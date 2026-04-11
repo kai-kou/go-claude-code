@@ -196,6 +196,30 @@ claude-cli completion zsh >> ~/.zshrc
 claude-cli completion fish > ~/.config/fish/completions/claude-cli.fish
 ```
 
+#### F-007：ローカル claude CLI フォールバック
+
+| 属性 | 内容 |
+|------|------|
+| 機能ID | F-007 |
+| 機能名 | ローカル claude CLI フォールバック |
+| 優先度 | あれば良い（Nice to Have） |
+| 説明 | `ANTHROPIC_API_KEY` が未設定の場合、PATH 上の `claude` コマンド（Claude Code CLI）を自動的にバックエンドとして使用する |
+
+**動作優先順位：**
+
+| 優先順位 | 条件 | バックエンド |
+|---------|------|------------|
+| 1 | `ANTHROPIC_API_KEY` が設定済み | Anthropic API（HTTP） |
+| 2 | `claude` CLI が PATH 上に存在 | ローカル claude CLI |
+| 3 | どちらもない | 終了コード 2 でエラー終了 |
+
+**制約・既知の制限：**
+- ローカル claude CLI は `claude --print <message>` を呼び出す単一プロンプト形式のため、マルチターン会話には非対応
+- `--output-format text` オプションでプレーンテキストを取得
+- ストリーミングは stdout をライン単位で読み取る擬似ストリーミング
+- `--max-tokens` / `--timeout` はローカル CLI モードでは無視される（OS レベルのプロセス制御に委ねる）
+- `--json` 出力時は `model` フィールドがリクエストのモデル名を反映するが、`input_tokens` / `output_tokens` は 0
+
 ---
 
 ## 4. 非機能要件
@@ -248,27 +272,31 @@ claude-cli completion fish > ~/.config/fish/completions/claude-cli.fish
 ### 5.1 全体構成
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                   claude-cli                         │
-│                                                      │
-│  ┌──────────┐  ┌──────────┐  ┌──────────────────┐  │
-│  │   CLI    │  │  Config  │  │   Claude Client  │  │
-│  │ (Cobra)  │→ │ Manager  │  │  (HTTP/SSE)      │  │
-│  └──────────┘  └──────────┘  └──────────────────┘  │
-│       │                              │               │
-│       └──────── Input Handler ───────┘               │
-│                      │                               │
-│               Output Formatter                       │
-│           (plain / stream / JSON)                    │
-└─────────────────────────────────────────────────────┘
-                        │
-                 ANTHROPIC_API_KEY
-                        │
-              ┌─────────▼──────────┐
-              │   Claude API       │
-              │  (Haiku 4.5)       │
-              │  Messages API      │
-              └────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│                        claude-cli                            │
+│                                                              │
+│  ┌──────────┐  ┌──────────┐  ┌────────────────────────┐    │
+│  │   CLI    │  │  Config  │  │   Sender（interface）   │    │
+│  │ (Cobra)  │→ │ Manager  │  │ ┌──────────────────┐   │    │
+│  └──────────┘  └──────────┘  │ │  Client          │   │    │
+│       │                      │ │  (HTTP/SSE)      │   │    │
+│       │                      │ ├──────────────────┤   │    │
+│       │                      │ │  LocalClient     │   │    │
+│       │                      │ │  (claude CLI)    │   │    │
+│       │                      │ └──────────────────┘   │    │
+│       └──────── Input Handler └────────────────────────┘    │
+│                      │                                       │
+│               Output Formatter                               │
+│           (plain / stream / JSON)                            │
+└─────────────────────────────────────────────────────────────┘
+          │                              │
+  ANTHROPIC_API_KEY あり          ANTHROPIC_API_KEY なし
+          │                              │
+┌─────────▼──────────┐       ┌──────────▼──────────┐
+│   Claude API       │       │  ローカル claude CLI  │
+│  (Haiku 4.5)       │       │  (claude --print)    │
+│  Messages API      │       │  ※Claude Code CLI    │
+└────────────────────┘       └─────────────────────┘
 ```
 
 ### 5.2 ディレクトリ構成
@@ -281,12 +309,14 @@ claude-cli/
 ├── internal/
 │   ├── cli/
 │   │   ├── root.go          # ルートコマンド（Cobra）
-│   │   ├── run.go           # メイン実行コマンド
+│   │   ├── run.go           # メイン実行コマンド（Sender 選択ロジック含む）
 │   │   └── config.go        # configサブコマンド
 │   ├── claude/
-│   │   ├── client.go        # Claude API クライアント
+│   │   ├── client.go        # Claude API クライアント（HTTP/SSE）
 │   │   ├── stream.go        # SSEストリーミング処理
-│   │   └── models.go        # API リクエスト/レスポンス型
+│   │   ├── models.go        # API リクエスト/レスポンス型
+│   │   ├── sender.go        # Sender インターフェース（Client/LocalClient 共通）
+│   │   └── local_client.go  # ローカル claude CLI ラッパー（F-007）
 │   ├── config/
 │   │   ├── config.go        # 設定管理
 │   │   └── presets.go       # ビルトインプリセット
@@ -379,13 +409,14 @@ claude-cli config set system_prompt "あなたは翻訳アシスタントです�
 
 | エラー種別 | HTTP/終了コード | ユーザーへのメッセージ | 対処 |
 |-----------|--------------|---------------------|------|
-| APIキー未設定 | - / 2 | `ANTHROPIC_API_KEY が設定されていません` | 設定案内を表示 |
+| APIキー未設定・claude CLI なし | - / 2 | `ANTHROPIC_API_KEY が設定されていません。または claude CLI をインストールしてください` | 設定案内を表示 |
 | APIキー無効 | 401 / 3 | `APIキーが無効です` | 再設定を促す |
 | レート制限 | 429 / 3 | `レート制限に達しました。リトライします...` | 指数バックオフでリトライ |
 | タイムアウト | - / 3 | `APIタイムアウト（30秒）` | `--timeout` フラグ案内 |
 | ネットワーク断 | - / 3 | `ネットワーク接続エラー` | 接続確認を促す |
 | 入力なし | - / 1 | `入力テキストを指定してください` | 使用方法を表示 |
 | サーバーエラー | 5xx / 3 | `Claudeサーバーエラー` | リトライ後に失敗報告 |
+| ローカル claude 実行失敗 | - / 3 | `claude コマンドが失敗しました: <stderr>` | ローカル CLI のエラーログ確認を促す |
 
 ### 7.2 リトライ戦略
 
