@@ -1,5 +1,7 @@
 # CLAUDE.md — go-claude-code プロジェクトルール
 
+このファイルは Claude Code セッションで自動読み込みされます。
+
 ## プロジェクト概要
 
 Go 製 CLI ツール（`claude-cli`）。Anthropic Claude API をシェルから呼び出す。
@@ -7,7 +9,7 @@ Go 製 CLI ツール（`claude-cli`）。Anthropic Claude API をシェルから
 - **言語**: Go 1.22+
 - **CLIフレームワーク**: Cobra + Viper
 - **対象モデル**: `claude-haiku-4-5-20251001`（固定）
-- **開発ブランチ**: `claude/setup-project-config-MzohH`
+- **開発ブランチ**: `claude/cli-claude-integration-Cpj3k`
 
 ---
 
@@ -117,6 +119,7 @@ internal/
     root.go                     # NewRootCmd() factory
     run.go                      # runWithFlags() メインロジック + フラグ定義
     config.go                   # config サブコマンド
+    completion.go               # completion サブコマンド
     integration_test.go         # CLI 統合テスト（NewRootCmd + モックAPI）
     run_test.go                 # ユニットテスト
   claude/
@@ -132,12 +135,26 @@ internal/
 
 ---
 
+## ブランチ戦略
+
+- `main` — プロダクションブランチ。**直接 push 禁止**（PR 経由のみ）
+- `feat/*` — 機能追加
+- `fix/*` — バグ修正
+- `docs/*` — ドキュメント更新
+- `claude/*` — Claude Code による自動作業ブランチ
+
+## コミット & Push の自律実行
+
+以下のブランチへのコミット & push はユーザー確認なしで自律実行してよい:
+
+- `feat/*` `fix/*` `docs/*` `claude/*`
+
+---
+
 ## GitHub フロー
 
-- **ブランチ**: `claude/setup-project-config-MzohH` で開発
 - **コミットメッセージ**: `feat:` / `fix:` / `test:` / `docs:` プレフィックス
 - **マイルストーン**: Phase 1（#1〜#8）/ Phase 2（#9〜#14）/ Phase 3（#15〜#18）
-- **プロジェクト**: https://github.com/users/kai-kou/projects/4/views/1
 
 ### issue クローズ
 実装完了後、該当 issue を close し、GitHub Project の Status を `Done` に更新する。
