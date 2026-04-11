@@ -12,6 +12,19 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; echo \"$f\" | grep -qE '\\.go$' && repo_root=$(git rev-parse --show-toplevel 2>/dev/null) && cd \"$repo_root\" && go build ./... 2>&1 | head -20 || true; }",
+            "timeout": 30,
+            "statusMessage": "go build で構文チェック中..."
+          }
+        ]
+      }
+    ],
     "PermissionRequest": [
       {
         "matcher": "",
@@ -37,8 +50,12 @@
   },
   "permissions": {
     "allow": [
-      "Bash(git *)",
+      "Bash(go:*)",
       "Bash(go *)",
+      "Bash(git:*)",
+      "Bash(git *)",
+      "Bash(curl:*)",
+      "Bash(jq:*)",
       "Edit(.claude/*)",
       "Write(.claude/*)",
       "Read(.claude/*)"
