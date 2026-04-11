@@ -87,6 +87,8 @@ claude-cli --verbose "Hello"
 # → [verbose] ローカル claude コマンドを使用します
 ```
 
+> **注意**: ローカル claude CLI モードでは `--max-tokens` / `--timeout` フラグは無視されます。また `--json` 出力時のトークン数（`input_tokens` / `output_tokens`）は常に 0 になります。
+
 ---
 
 ## 使用方法 / Usage
