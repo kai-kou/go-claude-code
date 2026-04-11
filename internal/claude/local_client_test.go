@@ -36,7 +36,7 @@ func TestBuildLocalArgs(t *testing.T) {
 			req: Request{
 				Messages: []Message{{Role: "user", Content: "hello"}},
 			},
-			want: []string{"--print", "hello"},
+			want: []string{"--print", "--output-format", "text", "hello"},
 		},
 		{
 			name: "with system prompt",
@@ -44,7 +44,7 @@ func TestBuildLocalArgs(t *testing.T) {
 				System:   "you are helpful",
 				Messages: []Message{{Role: "user", Content: "hello"}},
 			},
-			want: []string{"--print", "--system-prompt", "you are helpful", "hello"},
+			want: []string{"--print", "--output-format", "text", "--system-prompt", "you are helpful", "hello"},
 		},
 		{
 			name: "with model",
@@ -52,7 +52,7 @@ func TestBuildLocalArgs(t *testing.T) {
 				Model:    ModelHaiku,
 				Messages: []Message{{Role: "user", Content: "hello"}},
 			},
-			want: []string{"--print", "--model", ModelHaiku, "hello"},
+			want: []string{"--print", "--output-format", "text", "--model", ModelHaiku, "hello"},
 		},
 		{
 			name: "with system and model",
@@ -61,7 +61,7 @@ func TestBuildLocalArgs(t *testing.T) {
 				System:   "be concise",
 				Messages: []Message{{Role: "user", Content: "hi"}},
 			},
-			want: []string{"--print", "--system-prompt", "be concise", "--model", ModelHaiku, "hi"},
+			want: []string{"--print", "--output-format", "text", "--system-prompt", "be concise", "--model", ModelHaiku, "hi"},
 		},
 		{
 			name: "picks last user message",
@@ -72,14 +72,14 @@ func TestBuildLocalArgs(t *testing.T) {
 					{Role: "user", Content: "last"},
 				},
 			},
-			want: []string{"--print", "last"},
+			want: []string{"--print", "--output-format", "text", "last"},
 		},
 		{
 			name: "no user message",
 			req: Request{
 				Messages: []Message{{Role: "assistant", Content: "hi"}},
 			},
-			want: []string{"--print"},
+			want: []string{"--print", "--output-format", "text"},
 		},
 	}
 

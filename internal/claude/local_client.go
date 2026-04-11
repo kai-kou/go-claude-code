@@ -30,7 +30,6 @@ func IsLocalClaudeAvailable() bool {
 // Send はローカル claude CLI を使ってリクエストを送信し、レスポンスを返す。
 func (c *LocalClient) Send(req Request) (*Response, error) {
 	args := buildLocalArgs(req)
-	args = append(args, "--output-format", "text")
 
 	cmd := exec.Command("claude", args...)
 	out, err := cmd.Output()
@@ -96,8 +95,10 @@ func (c *LocalClient) SendStreamCtx(ctx context.Context, req Request, handler St
 
 // buildLocalArgs は claude CLI への引数リストを生成する。
 // 注意: ローカル claude CLI は単一プロンプト形式のため、最後のユーザーメッセージのみを渡す。
+// --output-format text を常に付与することで、ストリーミング時も ANSI エスケープや
+// Markdown レンダリングを含まないプレーンテキストを取得する。
 func buildLocalArgs(req Request) []string {
-	args := []string{"--print"}
+	args := []string{"--print", "--output-format", "text"}
 
 	if req.System != "" {
 		args = append(args, "--system-prompt", req.System)
